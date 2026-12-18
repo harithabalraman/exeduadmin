@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JobSeeker Dashboard Login</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'accounts/css/dashboard.css' %}?v=3">
+</head>
+
+<body>
+    <main class="login-page">
+        <section class="login-card" aria-labelledby="login-title">
+            <div class="auth-brand" aria-label="JobSeeker">
+                <span class="brand-mark">JS</span>
+                <span>JobSeeker</span>
+            </div>
+            <p class="auth-eyebrow">Admin dashboard</p>
+            <h1 id="login-title">Sign in</h1>
+            <p>Sign in with a staff account to manage registered users.</p>
+
+            {% if error %}
+            <p class="login-error" role="alert">{{ error }}</p>
+            {% endif %}
+
+            {% if messages %}
+            {% for message in messages %}
+            <p class="login-error" role="alert">{{ message }}</p>
+            {% endfor %}
+            {% endif %}
+
+            <form class="login-form" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ next }}">
+                <label for="username">
+                    Username
+                    <input id="username" name="username" value="{{ username }}" autocomplete="username" required
+                        autofocus>
+                </label>
+                <label for="password">
+                    Password
+                    <input id="password" name="password" type="password" autocomplete="current-password" required>
+                </label>
+                <button type="submit">Sign in</button>
+            </form>
+        </section>
+    </main>
+</body>
+
+</html>

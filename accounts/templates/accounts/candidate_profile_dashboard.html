@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ profile.full_name }} - Candidate Profile</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'accounts/css/dashboard.css' %}?v=3">
+</head>
+
+<body>
+    <main class="layout profile-layout">
+        <div class="header">
+            <div>
+                <a class="profile-back" href="{% url 'registered-users-dashboard' %}">&larr; Registered users</a>
+                <h1>{{ profile.full_name }}</h1>
+            </div>
+            <span class="count">{{ profile.get_role_display }}</span>
+        </div>
+
+        {% if profile.role == "candidate" %}
+        <section class="profile-section">
+            <h2>Candidate approval</h2>
+            <div class="table-actions">
+                <span class="approval-status {{ profile.approval_status }}">
+                    {{ profile.get_approval_status_display }}
+                </span>
+                {% if profile.approval_status != "approved" %}
+                <form method="post" action="{% url 'approve-candidate-profile' profile.id %}">
+                    {% csrf_token %}
+                    <button class="approve-btn" type="submit">Approve</button>
+                </form>
+                {% endif %}
+                {% if profile.approval_status == "requested" %}
+                <form method="post" action="{% url 'reject-candidate-profile' profile.id %}">
+                    {% csrf_token %}
+                    <button class="reject-btn" type="submit">Reject</button>
+                </form>
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% if success %}
+        <p class="profile-success">{{ success }}</p>
+        {% endif %}
+
+        <!-- Read-Only Preview Mode (shown by default once details exist) -->
+        <div id="profile-preview-mode" {% if not has_profile_details %}style="display:none;"{% endif %}>
+            <section class="profile-section">
+                <h2>Account &amp; Personal Details</h2>
+                <div class="profile-grid">
+                    <div class="profile-field"><strong>Candidate ID:</strong> <span>{{ profile.candidate_id|default:"Not assigned" }}</span></div>
+                    <div class="profile-field"><strong>Unique URL:</strong> <span>{% if profile.candidate_id %}/candidate/{{ profile.candidate_id }}{% elif profile.share_token %}/candidate/{{ profile.share_token }}{% else %}Not assigned{% endif %}</span></div>
+                    <div class="profile-field"><strong>Full Name:</strong> <span>{{ profile.full_name }}</span></div>
+                    <div class="profile-field"><strong>Email:</strong> <span>{{ profile.email|default:profile.user.email }}</span></div>
+                    <div class="profile-field"><strong>Phone:</strong> <span>{{ profile.phone_number }}</span></div>
+                    <div class="profile-field"><strong>Role:</strong> <span>{{ profile.get_role_display }}</span></div>
+                    <div class="profile-field"><strong>Father's Name:</strong> <span>{{ personal.father_name|default:"Not provided" }}</span></div>
+                    <div class="profile-field"><strong>Mother's Name:</strong> <span>{{ personal.mother_name|default:"Not provided" }}</span></div>
+                    <div class="profile-field"><strong>Date of Birth:</strong> <span>{% if personal.date_of_birth %}{{ personal.date_of_birth|date:"d M Y" }}{% else %}Not provided{% endif %}</span></div>
+                    <div class="profile-field"><strong>Gender:</strong> <span>{{ personal.get_gender_display|default:"Not provided" }}</span></div>
+                    <div class="profile-field full">
+                        <strong>Address:</strong>
+                        <span>{{ personal.address|default:"" }} {{ personal.city|default:"" }} {{ personal.state|default:"" }} {{ personal.country|default:"" }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="profile-section">
+                <h2>Education</h2>
+                {% for edu in education_details %}
+                <div class="profile-grid"
+                    style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+                    <div class="profile-field"><strong>Degree:</strong> <span>{{ edu.degree }} ({{ edu.field_of_study }})</span></div>
+                    <div class="profile-field"><strong>Institution:</strong> <span>{{ edu.institution }}</span></div>
+                    <div class="profile-field"><strong>Graduation Year:</strong> <span>{{ edu.graduation_year|default:"—" }}</span></div>
+                    <div class="profile-field"><strong>CGPA / Percentage:</strong> <span>{{ edu.grade|default:"—" }}</span></div>
+                </div>
+                {% empty %}
+                <p>No education details added yet.</p>
+                {% endfor %}
+            </section>
+
+            <section class="profile-section">
+                <h2>Experience &amp; Documents</h2>
+                <div class="profile-grid">
+                    <div class="profile-field"><strong>Job Title:</strong> <span>{{ experience.job_title|default:"Not provided" }}</span></div>
+                    <div class="profile-field"><strong>Company:</strong> <span>{{ experience.company|default:"Not provided" }}</span></div>
+                    <div class="profile-field"><strong>Experience:</strong> <span>{% if experience.experience_years is not None %}{{ experience.experience_years }} yrs{% else %}Fresher{% endif %}</span></div>
+                    <div class="profile-field full"><strong>Summary:</strong> <span>{{ experience.experience_summary|default:"Not provided" }}</span></div>
+                    <div class="profile-field">
+                        <strong>Resume:</strong>
+                        {% if resume.resume %}
+                        <a href="{{ resume.resume.url }}" target="_blank" rel="noopener noreferrer">View / Download
+                            Resume</a>
+                        {% else %}
+                        <span>Not uploaded</span>
+                        {% endif %}
+                    </div>
+                    <div class="profile-field">
+                        <strong>Photo:</strong>
+                        {% if photo.photo %}
+                        <a href="{{ photo.photo.url }}" target="_blank" rel="noopener noreferrer">View Photo</a>
+                        {% else %}
+                        <span>Not uploaded</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+
+            <div class="profile-actions">
+                <button type="button" id="enter-edit-mode-btn">Edit Profile</button>
+            </div>
+        </div>
+
+        <!-- Edit Form Mode -->
+        <form id="profile-edit-form" class="profile-form" method="post" action="" enctype="multipart/form-data" {% if has_profile_details %}style="display:none;"{% endif %}>
+            {% csrf_token %}
+
+            <section class="profile-section">
+                <h2>Account details</h2>
+                <div class="profile-grid">
+                    <div class="profile-field">
+                        <label for="full_name">Full name</label>
+                        <input id="full_name" name="full_name" value="{{ profile.full_name }}" required>
+                    </div>
+                    <div class="profile-field">
+                        <label for="email">Email</label>
+                        <input id="email" name="email" type="email"
+                            value="{{ profile.email|default:profile.user.email }}" required>
+                    </div>
+                    <div class="profile-field">
+                        <label for="phone_number">Phone number</label>
+                        <input id="phone_number" name="phone_number" value="{{ profile.phone_number }}">
+                    </div>
+                    <div class="profile-field">
+                        <label for="role">Role</label>
+                        <select id="role" name="role">
+                            <option value="candidate" {% if profile.role == "candidate" %}selected{% endif %}>Candidate
+                            </option>
+                            <option value="employer" {% if profile.role == "employer" %}selected{% endif %}>Employer
+                            </option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <section class="profile-section">
+                <h2>Personal information</h2>
+                <div class="profile-grid">
+                    <div class="profile-field">
+                        <label for="father_name">Father's name</label>
+                        <input id="father_name" name="father_name" value="{{ personal.father_name|default:'' }}">
+                    </div>
+                    <div class="profile-field">
+                        <label for="mother_name">Mother's name</label>
+                        <input id="mother_name" name="mother_name" value="{{ personal.mother_name|default:'' }}">
+                    </div>
+                    <div class="profile-field">
+                        <label for="date_of_birth">Date of birth</label>
+                        <input id="date_of_birth" name="date_of_birth" type="date"
+                            value="{% if personal.date_of_birth %}{{ personal.date_of_birth|date:'Y-m-d' }}{% endif %}">
+                    </div>
+                    <div class="profile-field">
+                        <label for="gender">Gender</label>
+                        <select id="gender" name="gender">
+                            <option value="">Select gender</option>
+                            <option value="female" {% if personal.gender == "female" %}selected{% endif %}>Female</option>
+                            <option value="male" {% if personal.gender == "male" %}selected{% endif %}>Male</option>
+                            <option value="prefer_not_to_say" {% if personal.gender == "prefer_not_to_say" %}selected{% endif %}>Prefer not to say</option>
+                        </select>
+                    </div>
+                    <div class="profile-field full">
+                        <label for="address">Address</label>
+                        <input id="address" name="address" value="{{ personal.address|default:'' }}">
+                    </div>
+                    <div class="profile-field">
+                        <label for="city">City</label>
+                        <input id="city" name="city" value="{{ personal.city|default:'' }}">
+                    </div>
+                    <div class="profile-field">
+                        <label for="state">State</label>
+                        <input id="state" name="state" value="{{ personal.state|default:'' }}">
+                    </div>
+                    <div class="profile-field full">
+                        <label for="country">Country</label>
+                        <input id="country" name="country" value="{{ personal.country|default:'' }}">
+                    </div>
+                </div>
+            </section>
+
+            <section class="profile-section">
+                <h2>Education</h2>
+                <div id="education-list">
+                    {% for edu in education_details %}
+                    <div class="profile-grid education-item" style="margin-bottom: 16px;">
+                        <div class="profile-field">
+                            <label>Degree</label>
+                            <input name="degree[]" value="{{ edu.degree }}">
+                        </div>
+                        <div class="profile-field">
+                            <label>Institution</label>
+                            <input name="institution[]" value="{{ edu.institution }}">
+                        </div>
+                        <div class="profile-field">
+                            <label>Graduation year</label>
+                            <input name="graduation_year[]" type="number" min="1950" max="2100"
+                                value="{{ edu.graduation_year|default:'' }}">
+                        </div>
+                        <div class="profile-field">
+                            <label>Field of study</label>
+                            <input name="field_of_study[]" value="{{ edu.field_of_study }}">
+                        </div>
+                        <div class="profile-field full">
+                            <label>CGPA / Percentage</label>
+                            <input name="grade[]" value="{{ edu.grade }}">
+                        </div>
+                        {% if not forloop.first %}
+                        <div class="profile-field full">
+                            <button type="button" class="remove-education-btn"
+                                onclick="this.closest('.education-item').remove()">Remove qualification</button>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="profile-grid education-item" style="margin-bottom: 16px;">
+                        <div class="profile-field">
+                            <label>Degree</label>
+                            <input name="degree[]" value="">
+                        </div>
+                        <div class="profile-field">
+                            <label>Institution</label>
+                            <input name="institution[]" value="">
+                        </div>
+                        <div class="profile-field">
+                            <label>Graduation year</label>
+                            <input name="graduation_year[]" type="number" min="1950" max="2100" value="">
+                        </div>
+                        <div class="profile-field">
+                            <label>Field of study</label>
+                            <input name="field_of_study[]" value="">
+                        </div>
+                        <div class="profile-field full">
+                            <label>CGPA / Percentage</label>
+                            <input name="grade[]" value="">
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" id="add-education-btn">+ Add another education</button>
+            </section>
+
+            <section class="profile-section">
+                <h2>Experience</h2>
+                <div class="profile-grid">
+                    <div class="profile-field">
+                        <label for="company">Company</label>
+                        <input id="company" name="company" value="{{ experience.company|default:'' }}">
+                    </div>
+                    <div class="profile-field">
+                        <label for="job_title">Job title</label>
+                        <input id="job_title" name="job_title" value="{{ experience.job_title|default:'' }}">
+                    </div>
+                    <div class="profile-field">
+                        <label for="experience_years">Years of experience</label>
+                        <input id="experience_years" name="experience_years" type="number" min="0" max="50"
+                            value="{{ experience.experience_years|default:'' }}">
+                    </div>
+                    <div class="profile-field full">
+                        <label for="experience_summary">Experience summary</label>
+                        <textarea id="experience_summary"
+                            name="experience_summary">{{ experience.experience_summary|default:'' }}</textarea>
+                    </div>
+                </div>
+            </section>
+
+            <section class="profile-section">
+                <h2>Resume and photo</h2>
+                <div class="profile-grid">
+                    <div class="profile-field">
+                        <label for="resume">Upload resume</label>
+                        <input id="resume" name="resume" type="file" accept=".pdf,.doc,.docx">
+                        {% if resume.resume %}
+                        <span class="file-info">Current: <a href="{{ resume.resume.url }}" target="_blank"
+                                rel="noopener noreferrer">View resume</a></span>
+                        {% endif %}
+                    </div>
+                    <div class="profile-field">
+                        <label for="photo">Upload photo</label>
+                        <input id="photo" name="photo" type="file" accept=".jpg,.jpeg,.png">
+                        {% if photo.photo %}
+                        <span class="file-info">Current: <a href="{{ photo.photo.url }}" target="_blank"
+                                rel="noopener noreferrer">View photo</a></span>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+
+            <div class="profile-actions">
+                {% if personal or education_details or experience %}
+                <button type="button" id="cancel-edit-mode-btn">Cancel</button>
+                {% endif %}
+                <button type="submit">Save profile</button>
+            </div>
+        </form>
+    </main>
+
+    <script>
+        const previewBox = document.getElementById("profile-preview-mode");
+        const editForm = document.getElementById("profile-edit-form");
+        const editBtn = document.getElementById("enter-edit-mode-btn");
+        const cancelBtn = document.getElementById("cancel-edit-mode-btn");
+
+        if (editBtn) {
+            editBtn.addEventListener("click", function () {
+                previewBox.style.display = "none";
+                editForm.style.display = "block";
+            });
+        }
+
+        if (cancelBtn) {
+            cancelBtn.addEventListener("click", function () {
+                editForm.style.display = "none";
+                previewBox.style.display = "block";
+            });
+        }
+
+        document.getElementById("add-education-btn").addEventListener("click", function () {
+            const list = document.getElementById("education-list");
+            const block = document.createElement("div");
+            block.className = "profile-grid education-item";
+            block.style.marginBottom = "16px";
+            block.innerHTML = `
+                <div class="profile-field"><label>Degree</label><input name="degree[]" value=""></div>
+                <div class="profile-field"><label>Institution</label><input name="institution[]" value=""></div>
+                <div class="profile-field"><label>Graduation year</label><input name="graduation_year[]" type="number" min="1950" max="2100" value=""></div>
+                <div class="profile-field"><label>Field of study</label><input name="field_of_study[]" value=""></div>
+                <div class="profile-field full"><label>CGPA / Percentage</label><input name="grade[]" value=""></div>
+                <div class="profile-field full"><button type="button" class="remove-education-btn" onclick="this.closest('.education-item').remove()">Remove qualification</button></div>
+            `;
+            list.appendChild(block);
+        });
+    </script>
+</body>
+
+</html>

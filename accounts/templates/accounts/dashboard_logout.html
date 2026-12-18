@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JobSeeker Dashboard Logout</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'accounts/css/dashboard.css' %}">
+</head>
+
+<body>
+    <main class="login-page">
+        <section class="login-card" aria-labelledby="logout-title">
+            <div class="auth-brand" aria-label="JobSeeker">
+                <span class="brand-mark">JS</span>
+                <span>JobSeeker</span>
+            </div>
+            <p class="auth-eyebrow">Admin dashboard</p>
+            <h1 id="logout-title">Sign out</h1>
+            <p>End your current admin dashboard session for <strong>{{ request.user.username }}</strong>.</p>
+
+            <form class="login-form" method="post" action="{% url 'dashboard-logout' %}">
+                {% csrf_token %}
+                <button type="submit">Confirm sign out</button>
+            </form>
+        </section>
+    </main>
+</body>
+
+</html>

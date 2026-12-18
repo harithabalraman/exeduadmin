@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delete User</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'accounts/css/dashboard.css' %}?v=3">
+</head>
+
+<body>
+    <main class="layout profile-layout">
+        <section class="profile-section">
+            <h1>Delete registered user?</h1>
+            <p>
+                This will permanently delete
+                <strong>{{ profile.full_name }}</strong>
+                ({{ profile.email|default:profile.user.email }}) and all related profile data.
+            </p>
+            <form method="post">
+                {% csrf_token %}
+                <div class="delete-actions">
+                    <a class="cancel-link" href="{% url 'registered-users-dashboard' %}">Cancel</a>
+                    <button class="delete-button" type="submit">Delete permanently</button>
+                </div>
+            </form>
+        </section>
+    </main>
+</body>
+
+</html>
